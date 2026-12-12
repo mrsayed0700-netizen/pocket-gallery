@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -9,6 +10,11 @@ import {
 } from "react-native";
 
 import { Artwork } from "../api/artworks";
+import {
+  saveArtwork,
+  isArtworkSaved,
+} from "../db/savedArtworks";
+
 import {
   colors,
   fontSizes,
@@ -25,11 +31,61 @@ export default function DetailScreen({
   artwork,
   onBack,
 }: Props) {
+  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
+
   const artist =
     artwork.creators?.[0]?.description ||
     "Unknown artist";
 
   const imageUrl = artwork.images?.web?.url;
+
+  useEffect(() => {
+    let active = true;
+
+    setSaved(false);
+    setImageFailed(false);
+
+    isArtworkSaved(artwork.id)
+      .then((result) => {
+        if (active) setSaved(result);
+      })
+      .catch(() => {
+        if (active) {
+          Alert.alert(
+            "Database error",
+            "Unable to check saved artwork."
+          );
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [artwork.id]);
+
+  async function handleSave() {
+    if (saving || saved) return;
+
+    try {
+      setSaving(true);
+      await saveArtwork(artwork);
+      setSaved(true);
+
+      Alert.alert(
+        "Artwork saved",
+        "Added to your favourite artworks."
+      );
+    } catch (error) {
+      Alert.alert(
+        "Unable to save",
+        "Please try again."
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
     <ScrollView
@@ -47,10 +103,11 @@ export default function DetailScreen({
         </Text>
       </Pressable>
 
-      {imageUrl ? (
+      {imageUrl && !imageFailed ? (
         <Image
           source={{ uri: imageUrl }}
           style={styles.image}
+          onError={() => setImageFailed(true)}
           accessibilityLabel={
             artwork.title || "Artwork image"
           }
@@ -89,17 +146,23 @@ export default function DetailScreen({
       </Text>
 
       <Pressable
-        style={styles.saveButton}
+        style={[
+          styles.saveButton,
+          (saved || saving) && styles.disabledButton,
+        ]}
         accessibilityRole="button"
-        onPress={() =>
-          Alert.alert(
-            "Save artwork",
-            "Saving will be available in the next update."
-          )
-        }
+        accessibilityState={{
+          disabled: saved || saving,
+        }}
+        disabled={saved || saving}
+        onPress={handleSave}
       >
         <Text style={styles.buttonText}>
-          Save artwork
+          {saving
+            ? "Saving..."
+            : saved
+            ? "✓ Artwork saved"
+            : "Save artwork"}
         </Text>
       </Pressable>
 
@@ -190,6 +253,10 @@ const styles = StyleSheet.create({
     marginTop: spacing.large,
   },
 
+  disabledButton: {
+    backgroundColor: "#555555",
+  },
+
   buttonText: {
     color: colors.buttonText,
     fontSize: fontSizes.normal,
@@ -203,4 +270,3 @@ const styles = StyleSheet.create({
     marginTop: spacing.large,
   },
 });
-
