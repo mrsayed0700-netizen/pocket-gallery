@@ -28,30 +28,23 @@ export async function saveArtwork(
     .insert(savedArtworks)
     .values({
       id: artwork.id,
-
-      title:
-        artwork.title || "Untitled artwork",
-
+      title: artwork.title || "Untitled artwork",
       artist:
         artwork.creators?.[0]?.description ||
         "Unknown artist",
-
-      creationDate:
-        artwork.creation_date || null,
-
-      technique:
-        artwork.technique || null,
-
-      description:
-        artwork.description || null,
-
+      creationDate: artwork.creation_date || null,
+      technique: artwork.technique || null,
+      description: artwork.description || null,
       imageUrl: imageUrl,
-
       localImageUri: localImageUri,
-
       savedAt: Date.now(),
     })
     .onConflictDoNothing();
+
+  return {
+    imageSaved: localImageUri !== null,
+    dataSaving: dataSaving,
+  };
 }
 
 export async function getSavedArtworks() {

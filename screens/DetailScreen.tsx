@@ -76,13 +76,30 @@ export default function DetailScreen({
 
     try {
       setSaving(true);
-    await saveArtwork(artwork, settings.dataSaving);
+
+      const result = await saveArtwork(
+        artwork,
+        settings.dataSaving
+      );
+
       setSaved(true);
 
-      Alert.alert(
-        "Artwork saved",
-        "Added to your favourite artworks."
-      );
+      if (result.imageSaved) {
+        Alert.alert(
+          "Artwork saved",
+          "Artwork information and picture are available offline."
+        );
+      } else if (result.dataSaving) {
+        Alert.alert(
+          "Artwork saved",
+          "Artwork information saved. Picture download skipped because data-saving mode is enabled."
+        );
+      } else {
+        Alert.alert(
+          "Artwork saved",
+          "Artwork information saved, but the picture is not available offline."
+        );
+      }
     } catch {
       Alert.alert(
         "Unable to save",

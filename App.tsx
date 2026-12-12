@@ -1,13 +1,19 @@
 import { useState, useEffect } from "react";
 import { StatusBar } from "expo-status-bar";
+import { Ionicons } from "@expo/vector-icons";
+
 import {
-  SafeAreaView,
   View,
   Text,
   ActivityIndicator,
   Pressable,
   StyleSheet,
 } from "react-native";
+
+import {
+  SafeAreaProvider,
+  SafeAreaView,
+} from "react-native-safe-area-context";
 
 import SearchScreen from "./screens/SearchScreen";
 import DetailScreen from "./screens/DetailScreen";
@@ -22,6 +28,14 @@ import { useSettings } from "./hooks/useSettings";
 type Tab = "search" | "saved" | "settings";
 
 export default function App() {
+  return (
+    <SafeAreaProvider>
+      <PocketGallery />
+    </SafeAreaProvider>
+  );
+}
+
+function PocketGallery() {
   const [activeTab, setActiveTab] =
     useState<Tab>("search");
 
@@ -137,10 +151,26 @@ export default function App() {
     );
   }
 
-  const tabs: { key: Tab; label: string }[] = [
-    { key: "search", label: "Search" },
-    { key: "saved", label: "Saved" },
-    { key: "settings", label: "Settings" },
+  const tabs: {
+    key: Tab;
+    label: string;
+    icon: keyof typeof Ionicons.glyphMap;
+  }[] = [
+    {
+      key: "search",
+      label: "Search",
+      icon: "search-outline",
+    },
+    {
+      key: "saved",
+      label: "Saved",
+      icon: "heart-outline",
+    },
+    {
+      key: "settings",
+      label: "Settings",
+      icon: "settings-outline",
+    },
   ];
 
   return (
@@ -207,8 +237,8 @@ export default function App() {
                 styles.tab,
                 {
                   minHeight: settings.largeText
-                    ? 60
-                    : 52,
+                    ? 76
+                    : 64,
                 },
                 activeTab === tab.key && {
                   backgroundColor: activeColor,
@@ -221,6 +251,17 @@ export default function App() {
               }}
               onPress={() => setActiveTab(tab.key)}
             >
+              <Ionicons
+                name={tab.icon}
+                size={settings.largeText ? 30 : 24}
+                color={
+                  activeTab === tab.key
+                    ? activeTextColor
+                    : textColor
+                }
+                accessible={false}
+              />
+
               <Text
                 style={{
                   color:
@@ -288,10 +329,11 @@ const styles = StyleSheet.create({
 
   tab: {
     flex: 1,
-    minHeight: 52,
+    minHeight: 64,
     justifyContent: "center",
     alignItems: "center",
     borderRadius: 10,
     paddingVertical: 8,
+    gap: 4,
   },
 });
