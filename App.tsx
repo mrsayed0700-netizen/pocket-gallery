@@ -12,10 +12,12 @@ import {
 import SearchScreen from "./screens/SearchScreen";
 import DetailScreen from "./screens/DetailScreen";
 import SavedScreen from "./screens/SavedScreen";
+import SettingsScreen from "./screens/SettingsScreen";
 
 import { Artwork } from "./api/artworks";
 import { colors } from "./theme/theme";
 import { initializeDatabase } from "./db/database";
+import { useSettings } from "./hooks/useSettings";
 
 type Tab = "search" | "saved" | "settings";
 
@@ -31,6 +33,29 @@ export default function App() {
 
   const [databaseError, setDatabaseError] =
     useState("");
+
+  const {
+    settings,
+    loading: settingsLoading,
+    error: settingsError,
+    updateSetting,
+  } = useSettings();
+
+  const background = settings.highContrast
+    ? "#000000"
+    : colors.background;
+
+  const textColor = settings.highContrast
+    ? "#FFFFFF"
+    : colors.text;
+
+  const activeColor = settings.highContrast
+    ? "#FFFF00"
+    : colors.primary;
+
+  const activeTextColor = settings.highContrast
+    ? "#000000"
+    : colors.buttonText;
 
   function setupDatabase() {
     try {
@@ -51,17 +76,35 @@ export default function App() {
 
   if (databaseError) {
     return (
-      <SafeAreaView style={styles.center}>
-        <Text style={styles.error}>
+      <SafeAreaView
+        style={[
+          styles.center,
+          { backgroundColor: background },
+        ]}
+      >
+        <Text
+          style={{
+            color: textColor,
+            fontSize: settings.largeText ? 22 : 16,
+          }}
+        >
           {databaseError}
         </Text>
 
         <Pressable
-          style={styles.button}
+          style={[
+            styles.button,
+            { backgroundColor: activeColor },
+          ]}
           accessibilityRole="button"
           onPress={setupDatabase}
         >
-          <Text style={styles.buttonText}>
+          <Text
+            style={[
+              styles.buttonText,
+              { color: activeTextColor },
+            ]}
+          >
             Try again
           </Text>
         </Pressable>
@@ -69,21 +112,47 @@ export default function App() {
     );
   }
 
-  if (!databaseReady) {
+  if (!databaseReady || settingsLoading) {
     return (
-      <SafeAreaView style={styles.center}>
+      <SafeAreaView
+        style={[
+          styles.center,
+          { backgroundColor: background },
+        ]}
+      >
         <ActivityIndicator
           size="large"
-          color={colors.primary}
+          color={activeColor}
         />
-        <Text>Preparing Pocket Gallery...</Text>
+
+        <Text
+          style={{
+            color: textColor,
+            fontSize: settings.largeText ? 22 : 16,
+          }}
+        >
+          Preparing Pocket Gallery...
+        </Text>
       </SafeAreaView>
     );
   }
 
+  const tabs: { key: Tab; label: string }[] = [
+    { key: "search", label: "Search" },
+    { key: "saved", label: "Saved" },
+    { key: "settings", label: "Settings" },
+  ];
+
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar style="dark" />
+    <SafeAreaView
+      style={[
+        styles.container,
+        { backgroundColor: background },
+      ]}
+    >
+      <StatusBar
+        style={settings.highContrast ? "light" : "dark"}
+      />
 
       <View
         style={[
@@ -95,6 +164,7 @@ export default function App() {
       >
         <SearchScreen
           onSelectArtwork={setSelectedArtwork}
+          settings={settings}
         />
       </View>
 
@@ -102,95 +172,72 @@ export default function App() {
         <DetailScreen
           artwork={selectedArtwork}
           onBack={() => setSelectedArtwork(null)}
+          settings={settings}
         />
       )}
 
       {!selectedArtwork && activeTab === "saved" && (
-        <SavedScreen />
+        <SavedScreen settings={settings} />
       )}
 
       {!selectedArtwork && activeTab === "settings" && (
-        <View style={styles.settings}>
-          <Text style={styles.heading}>
-            Settings
-          </Text>
-          <Text style={styles.message}>
-            Accessibility and display settings
-            will be available soon.
-          </Text>
-        </View>
+        <SettingsScreen
+          settings={settings}
+          updateSetting={updateSetting}
+          error={settingsError}
+        />
       )}
 
       {!selectedArtwork && (
-        <View style={styles.navigation}>
-          <Pressable
-            style={[
-              styles.tab,
-              activeTab === "search" &&
-                styles.activeTab,
-            ]}
-            accessibilityRole="tab"
-            accessibilityState={{
-              selected: activeTab === "search",
-            }}
-            onPress={() => setActiveTab("search")}
-          >
-            <Text
+        <View
+          style={[
+            styles.navigation,
+            {
+              backgroundColor: background,
+              borderTopColor: settings.highContrast
+                ? "#FFFFFF"
+                : colors.border,
+            },
+          ]}
+        >
+          {tabs.map((tab) => (
+            <Pressable
+              key={tab.key}
               style={[
-                styles.tabText,
-                activeTab === "search" &&
-                  styles.activeTabText,
+                styles.tab,
+                {
+                  minHeight: settings.largeText
+                    ? 60
+                    : 52,
+                },
+                activeTab === tab.key && {
+                  backgroundColor: activeColor,
+                },
               ]}
+              accessibilityRole="tab"
+              accessibilityLabel={tab.label}
+              accessibilityState={{
+                selected: activeTab === tab.key,
+              }}
+              onPress={() => setActiveTab(tab.key)}
             >
-              Search
-            </Text>
-          </Pressable>
-
-          <Pressable
-            style={[
-              styles.tab,
-              activeTab === "saved" &&
-                styles.activeTab,
-            ]}
-            accessibilityRole="tab"
-            accessibilityState={{
-              selected: activeTab === "saved",
-            }}
-            onPress={() => setActiveTab("saved")}
-          >
-            <Text
-              style={[
-                styles.tabText,
-                activeTab === "saved" &&
-                  styles.activeTabText,
-              ]}
-            >
-              Saved
-            </Text>
-          </Pressable>
-
-          <Pressable
-            style={[
-              styles.tab,
-              activeTab === "settings" &&
-                styles.activeTab,
-            ]}
-            accessibilityRole="tab"
-            accessibilityState={{
-              selected: activeTab === "settings",
-            }}
-            onPress={() => setActiveTab("settings")}
-          >
-            <Text
-              style={[
-                styles.tabText,
-                activeTab === "settings" &&
-                  styles.activeTabText,
-              ]}
-            >
-              Settings
-            </Text>
-          </Pressable>
+              <Text
+                style={{
+                  color:
+                    activeTab === tab.key
+                      ? activeTextColor
+                      : textColor,
+                  fontSize: settings.largeText
+                    ? 20
+                    : 16,
+                  fontWeight: "bold",
+                  textAlign: "center",
+                }}
+              >
+                {tab.label}
+              </Text>
+            </Pressable>
+          ))}
         </View>
       )}
     </SafeAreaView>
@@ -200,7 +247,6 @@ export default function App() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
   },
 
   screen: {
@@ -215,15 +261,8 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.background,
     padding: 16,
     gap: 16,
-  },
-
-  error: {
-    color: colors.error,
-    fontSize: 16,
-    textAlign: "center",
   },
 
   button: {
@@ -243,8 +282,6 @@ const styles = StyleSheet.create({
   navigation: {
     flexDirection: "row",
     borderTopWidth: 1,
-    borderTopColor: colors.border,
-    backgroundColor: colors.background,
     padding: 8,
     gap: 8,
   },
@@ -255,36 +292,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     borderRadius: 10,
-  },
-
-  activeTab: {
-    backgroundColor: colors.primary,
-  },
-
-  tabText: {
-    color: colors.text,
-    fontSize: 16,
-    fontWeight: "bold",
-  },
-
-  activeTabText: {
-    color: colors.buttonText,
-  },
-
-  settings: {
-    flex: 1,
-    padding: 16,
-  },
-
-  heading: {
-    fontSize: 28,
-    fontWeight: "bold",
-    color: colors.text,
-    marginBottom: 16,
-  },
-
-  message: {
-    fontSize: 16,
-    color: colors.secondaryText,
+    paddingVertical: 8,
   },
 });

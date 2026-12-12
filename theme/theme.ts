@@ -1,3 +1,5 @@
+import type { Settings } from "../hooks/useSettings";
+
 export const colors = {
   primary: "#216344",
   artworkTitle: "#216344",
@@ -28,3 +30,40 @@ export const sizes = {
   buttonHeight: 48,
   borderRadius: 10,
 };
+
+export function getTheme(settings: Settings) {
+  return {
+    colors: settings.highContrast
+      ? {
+          primary: "#FFFF00",
+          artworkTitle: "#FFFF00",
+          background: "#000000",
+          text: "#FFFFFF",
+          secondaryText: "#FFFFFF",
+          card: "#222222",
+          border: "#FFFFFF",
+          error: "#FF8080",
+          buttonText: "#000000",
+        }
+      : colors,
+
+    fontSizes: settings.largeText
+      ? {
+          small: 18,
+          normal: 22,
+          medium: 24,
+          large: 28,
+          heading: 34,
+        }
+      : fontSizes,
+
+    spacing,
+
+    sizes: {
+      buttonHeight: settings.largeText ? 60 : 48,
+      borderRadius: 10,
+    },
+
+    dataSaving: settings.dataSaving,
+  };
+}

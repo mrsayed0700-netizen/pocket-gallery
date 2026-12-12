@@ -12,25 +12,95 @@ import {
 
 import { useSavedArtworks } from "../hooks/useSavedArtworks";
 import { SavedArtwork } from "../db/schema";
+import { Settings } from "../hooks/useSettings";
+import { getTheme } from "../theme/theme";
 
-import {
-  colors,
-  fontSizes,
-  spacing,
-  sizes,
-} from "../theme/theme";
+interface Props {
+  settings?: Settings;
+}
+
+interface CardProps {
+  artwork: SavedArtwork;
+  onRemove: () => void;
+  settings: Settings;
+}
 
 function SavedCard({
   artwork,
   onRemove,
-}: {
-  artwork: SavedArtwork;
-  onRemove: () => void;
-}) {
+  settings,
+}: CardProps) {
+  const { colors, fontSizes, spacing, sizes } =
+    getTheme(settings);
+
   const [imageFailed, setImageFailed] = useState(false);
 
   const imageUri =
-    artwork.localImageUri || artwork.imageUrl;
+    artwork.localImageUri ||
+    (!settings.dataSaving ? artwork.imageUrl : null);
+
+  const styles = StyleSheet.create({
+    card: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.card,
+      padding: spacing.medium,
+      marginBottom: spacing.medium,
+      borderRadius: sizes.borderRadius,
+    },
+
+    image: {
+      width: 90,
+      height: 90,
+      borderRadius: sizes.borderRadius,
+    },
+
+    placeholder: {
+      width: 90,
+      minHeight: 90,
+      backgroundColor: colors.background,
+      justifyContent: "center",
+      alignItems: "center",
+      borderRadius: sizes.borderRadius,
+      padding: 4,
+    },
+
+    information: {
+      flex: 1,
+      marginLeft: spacing.medium,
+    },
+
+    title: {
+      color: colors.artworkTitle,
+      fontSize: fontSizes.medium,
+      fontWeight: "bold",
+    },
+
+    text: {
+      color: colors.secondaryText,
+      fontSize: fontSizes.normal,
+      marginTop: spacing.small,
+    },
+
+    placeholderText: {
+      color: colors.secondaryText,
+      fontSize: fontSizes.small,
+      textAlign: "center",
+    },
+
+    removeButton: {
+      minHeight: sizes.buttonHeight,
+      justifyContent: "center",
+      alignSelf: "flex-start",
+      paddingHorizontal: spacing.small,
+    },
+
+    removeText: {
+      color: colors.error,
+      fontSize: fontSizes.normal,
+      fontWeight: "bold",
+    },
+  });
 
   return (
     <View style={styles.card}>
@@ -38,12 +108,17 @@ function SavedCard({
         <Image
           source={{ uri: imageUri }}
           style={styles.image}
-          onError={() => setImageFailed(true)}
+          resizeMode="cover"
           accessibilityLabel={artwork.title}
+          onError={() => setImageFailed(true)}
         />
       ) : (
         <View style={styles.placeholder}>
-          <Text style={styles.message}>No image</Text>
+          <Text style={styles.placeholderText}>
+            {settings.dataSaving
+              ? "Data saver"
+              : "No image"}
+          </Text>
         </View>
       )}
 
@@ -52,11 +127,11 @@ function SavedCard({
           {artwork.title}
         </Text>
 
-        <Text style={styles.artist}>
+        <Text style={styles.text}>
           {artwork.artist}
         </Text>
 
-        <Text style={styles.artist}>
+        <Text style={styles.text}>
           {artwork.creationDate || "Unknown date"}
         </Text>
 
@@ -75,7 +150,16 @@ function SavedCard({
   );
 }
 
-export default function SavedScreen() {
+export default function SavedScreen({
+  settings = {
+    largeText: false,
+    highContrast: false,
+    dataSaving: false,
+  },
+}: Props) {
+  const { colors, fontSizes, spacing, sizes } =
+    getTheme(settings);
+
   const {
     artworks,
     loading,
@@ -100,11 +184,69 @@ export default function SavedScreen() {
         {
           text: "Remove",
           style: "destructive",
-          onPress: () => remove(artwork.id),
+          onPress: () => {
+            remove(artwork.id);
+          },
         },
       ]
     );
   }
+
+  const styles = StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+      padding: spacing.medium,
+    },
+
+    heading: {
+      color: colors.text,
+      fontSize: fontSizes.heading,
+      fontWeight: "bold",
+      marginBottom: spacing.small,
+    },
+
+    subtitle: {
+      color: colors.secondaryText,
+      fontSize: fontSizes.normal,
+      marginBottom: spacing.medium,
+    },
+
+    message: {
+      color: colors.secondaryText,
+      fontSize: fontSizes.normal,
+      textAlign: "center",
+      marginVertical: spacing.medium,
+    },
+
+    error: {
+      color: colors.error,
+      fontSize: fontSizes.normal,
+      marginBottom: spacing.small,
+    },
+
+    button: {
+      backgroundColor: colors.primary,
+      minHeight: sizes.buttonHeight,
+      padding: spacing.medium,
+      borderRadius: sizes.borderRadius,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+
+    buttonText: {
+      color: colors.buttonText,
+      fontSize: fontSizes.normal,
+      fontWeight: "bold",
+    },
+
+    source: {
+      color: colors.secondaryText,
+      fontSize: fontSizes.small,
+      textAlign: "center",
+      marginTop: spacing.medium,
+    },
+  });
 
   return (
     <View style={styles.container}>
@@ -124,11 +266,10 @@ export default function SavedScreen() {
         <ActivityIndicator
           size="large"
           color={colors.primary}
-          accessibilityLabel="Loading saved artworks"
         />
       )}
 
-      {error !== "" && (
+      {!!error && (
         <View>
           <Text style={styles.error}>
             {error}
@@ -137,7 +278,7 @@ export default function SavedScreen() {
           <Pressable
             style={styles.button}
             accessibilityRole="button"
-            onPress={refresh}
+            onPress={() => refresh()}
           >
             <Text style={styles.buttonText}>
               Refresh
@@ -149,11 +290,12 @@ export default function SavedScreen() {
       {!loading && !error && artworks.length === 0 && (
         <Text style={styles.message}>
           No saved artworks yet.
-          Save an artwork from the Search screen.
+          Search and save your favourite artworks.
         </Text>
       )}
 
       <FlatList
+        style={{ flex: 1 }}
         data={artworks}
         keyExtractor={(item) => String(item.id)}
         refreshing={loading}
@@ -161,6 +303,7 @@ export default function SavedScreen() {
         renderItem={({ item }) => (
           <SavedCard
             artwork={item}
+            settings={settings}
             onRemove={() => confirmRemove(item)}
           />
         )}
@@ -172,114 +315,3 @@ export default function SavedScreen() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-    padding: spacing.medium,
-  },
-
-  heading: {
-    fontSize: fontSizes.heading,
-    fontWeight: "bold",
-    color: colors.text,
-    marginBottom: spacing.small,
-  },
-
-  subtitle: {
-    fontSize: fontSizes.normal,
-    color: colors.secondaryText,
-    marginBottom: spacing.medium,
-  },
-
-  card: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: colors.card,
-    padding: spacing.medium,
-    marginBottom: spacing.small,
-    borderRadius: sizes.borderRadius,
-  },
-
-  image: {
-    width: 90,
-    height: 90,
-    borderRadius: sizes.borderRadius,
-    resizeMode: "cover",
-  },
-
-  placeholder: {
-    width: 90,
-    height: 90,
-    backgroundColor: colors.background,
-    justifyContent: "center",
-    alignItems: "center",
-    borderRadius: sizes.borderRadius,
-  },
-
-  information: {
-    flex: 1,
-    marginLeft: spacing.medium,
-  },
-
-  title: {
-    color: colors.artworkTitle,
-    fontSize: fontSizes.medium,
-    fontWeight: "bold",
-  },
-
-  artist: {
-    color: colors.secondaryText,
-    fontSize: fontSizes.normal,
-    marginTop: spacing.small,
-  },
-
-  removeButton: {
-    minHeight: sizes.buttonHeight,
-    justifyContent: "center",
-    alignSelf: "flex-start",
-    paddingHorizontal: spacing.small,
-  },
-
-  removeText: {
-    color: colors.error,
-    fontSize: fontSizes.normal,
-    fontWeight: "bold",
-  },
-
-  message: {
-    color: colors.secondaryText,
-    fontSize: fontSizes.normal,
-    textAlign: "center",
-    marginVertical: spacing.medium,
-  },
-
-  error: {
-    color: colors.error,
-    fontSize: fontSizes.normal,
-    marginBottom: spacing.small,
-  },
-
-  button: {
-    backgroundColor: colors.primary,
-    minHeight: sizes.buttonHeight,
-    borderRadius: sizes.borderRadius,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: spacing.medium,
-  },
-
-  buttonText: {
-    color: colors.buttonText,
-    fontSize: fontSizes.normal,
-    fontWeight: "bold",
-  },
-
-  source: {
-    color: colors.secondaryText,
-    fontSize: fontSizes.small,
-    textAlign: "center",
-    marginTop: spacing.medium,
-  },
-});

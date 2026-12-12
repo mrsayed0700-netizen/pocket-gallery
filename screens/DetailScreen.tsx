@@ -14,26 +14,31 @@ import {
   saveArtwork,
   isArtworkSaved,
 } from "../db/savedArtworks";
-
-import {
-  colors,
-  fontSizes,
-  spacing,
-  sizes,
-} from "../theme/theme";
+import { Settings } from "../hooks/useSettings";
+import { getTheme } from "../theme/theme";
 
 interface Props {
   artwork: Artwork;
   onBack: () => void;
+  settings?: Settings;
 }
 
 export default function DetailScreen({
   artwork,
   onBack,
+  settings = {
+    largeText: false,
+    highContrast: false,
+    dataSaving: false,
+  },
 }: Props) {
+  const { colors, fontSizes, spacing, sizes } =
+    getTheme(settings);
+
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
+  const [showImage, setShowImage] = useState(false);
 
   const artist =
     artwork.creators?.[0]?.description ||
@@ -46,6 +51,7 @@ export default function DetailScreen({
 
     setSaved(false);
     setImageFailed(false);
+    setShowImage(false);
 
     isArtworkSaved(artwork.id)
       .then((result) => {
@@ -70,14 +76,14 @@ export default function DetailScreen({
 
     try {
       setSaving(true);
-      await saveArtwork(artwork);
+    await saveArtwork(artwork, settings.dataSaving);
       setSaved(true);
 
       Alert.alert(
         "Artwork saved",
         "Added to your favourite artworks."
       );
-    } catch (error) {
+    } catch {
       Alert.alert(
         "Unable to save",
         "Please try again."
@@ -86,6 +92,106 @@ export default function DetailScreen({
       setSaving(false);
     }
   }
+
+  const styles = StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+
+    content: {
+      padding: spacing.medium,
+    },
+
+    backButton: {
+      minHeight: sizes.buttonHeight,
+      justifyContent: "center",
+      alignSelf: "flex-start",
+      paddingHorizontal: spacing.medium,
+      marginBottom: spacing.medium,
+      backgroundColor: colors.card,
+      borderRadius: sizes.borderRadius,
+    },
+
+    backText: {
+      color: colors.primary,
+      fontSize: fontSizes.normal,
+      fontWeight: "bold",
+    },
+
+    image: {
+      width: "100%",
+      height: 320,
+      backgroundColor: colors.card,
+      borderRadius: sizes.borderRadius,
+    },
+
+    placeholder: {
+      minHeight: 160,
+      backgroundColor: colors.card,
+      justifyContent: "center",
+      alignItems: "center",
+      borderRadius: sizes.borderRadius,
+      padding: spacing.medium,
+      gap: spacing.small,
+    },
+
+    title: {
+      color: colors.artworkTitle,
+      fontSize: fontSizes.heading,
+      fontWeight: "bold",
+      marginTop: spacing.medium,
+    },
+
+    artist: {
+      color: colors.secondaryText,
+      fontSize: fontSizes.large,
+      marginVertical: spacing.small,
+    },
+
+    text: {
+      color: colors.text,
+      fontSize: fontSizes.normal,
+      lineHeight: fontSizes.normal * 1.5,
+      marginBottom: spacing.small,
+    },
+
+    heading: {
+      color: colors.text,
+      fontSize: fontSizes.large,
+      fontWeight: "bold",
+      marginTop: spacing.medium,
+      marginBottom: spacing.small,
+    },
+
+    button: {
+      backgroundColor: colors.primary,
+      minHeight: sizes.buttonHeight,
+      padding: spacing.medium,
+      borderRadius: sizes.borderRadius,
+      alignItems: "center",
+      justifyContent: "center",
+      marginTop: spacing.medium,
+    },
+
+    disabledButton: {
+      backgroundColor: "#555555",
+    },
+
+    buttonText: {
+      color: colors.buttonText,
+      fontSize: fontSizes.normal,
+      fontWeight: "bold",
+      textAlign: "center",
+    },
+
+    source: {
+      color: colors.secondaryText,
+      fontSize: fontSizes.small,
+      textAlign: "center",
+      marginTop: spacing.large,
+    },
+  });
 
   return (
     <ScrollView
@@ -103,10 +209,13 @@ export default function DetailScreen({
         </Text>
       </Pressable>
 
-      {imageUrl && !imageFailed ? (
+      {imageUrl &&
+      !imageFailed &&
+      (!settings.dataSaving || showImage) ? (
         <Image
           source={{ uri: imageUrl }}
           style={styles.image}
+          resizeMode="contain"
           onError={() => setImageFailed(true)}
           accessibilityLabel={
             artwork.title || "Artwork image"
@@ -115,8 +224,37 @@ export default function DetailScreen({
       ) : (
         <View style={styles.placeholder}>
           <Text style={styles.text}>
-            Image not available
+            {imageFailed || !imageUrl
+              ? "Image not available"
+              : "Data-saving mode: image hidden"}
           </Text>
+
+          {imageUrl && !imageFailed && (
+            <Pressable
+              style={styles.button}
+              accessibilityRole="button"
+              onPress={() => setShowImage(true)}
+            >
+              <Text style={styles.buttonText}>
+                Load image
+              </Text>
+            </Pressable>
+          )}
+
+          {imageUrl && imageFailed && (
+            <Pressable
+              style={styles.button}
+              accessibilityRole="button"
+              onPress={() => {
+                setImageFailed(false);
+                setShowImage(true);
+              }}
+            >
+              <Text style={styles.buttonText}>
+                Retry image
+              </Text>
+            </Pressable>
+          )}
         </View>
       )}
 
@@ -147,7 +285,7 @@ export default function DetailScreen({
 
       <Pressable
         style={[
-          styles.saveButton,
+          styles.button,
           (saved || saving) && styles.disabledButton,
         ]}
         accessibilityRole="button"
@@ -157,7 +295,12 @@ export default function DetailScreen({
         disabled={saved || saving}
         onPress={handleSave}
       >
-        <Text style={styles.buttonText}>
+        <Text
+          style={[
+            styles.buttonText,
+            (saved || saving) && { color: "#FFFFFF" },
+          ]}
+        >
           {saving
             ? "Saving..."
             : saved
@@ -172,101 +315,3 @@ export default function DetailScreen({
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-
-  content: {
-    padding: spacing.medium,
-  },
-
-  backButton: {
-    minHeight: sizes.buttonHeight,
-    justifyContent: "center",
-    alignSelf: "flex-start",
-    paddingHorizontal: spacing.medium,
-    marginBottom: spacing.medium,
-    backgroundColor: colors.card,
-    borderRadius: sizes.borderRadius,
-  },
-
-  backText: {
-    color: colors.primary,
-    fontSize: fontSizes.normal,
-    fontWeight: "bold",
-  },
-
-  image: {
-    width: "100%",
-    height: 320,
-    resizeMode: "contain",
-    backgroundColor: colors.card,
-    borderRadius: sizes.borderRadius,
-  },
-
-  placeholder: {
-    height: 320,
-    backgroundColor: colors.card,
-    justifyContent: "center",
-    alignItems: "center",
-    borderRadius: sizes.borderRadius,
-  },
-
-  title: {
-    color: colors.artworkTitle,
-    fontSize: fontSizes.heading,
-    fontWeight: "bold",
-    marginTop: spacing.medium,
-  },
-
-  artist: {
-    color: colors.secondaryText,
-    fontSize: fontSizes.large,
-    marginVertical: spacing.small,
-  },
-
-  text: {
-    color: colors.text,
-    fontSize: fontSizes.normal,
-    lineHeight: 26,
-    marginBottom: spacing.small,
-  },
-
-  heading: {
-    color: colors.text,
-    fontSize: fontSizes.large,
-    fontWeight: "bold",
-    marginTop: spacing.medium,
-    marginBottom: spacing.small,
-  },
-
-  saveButton: {
-    backgroundColor: colors.primary,
-    minHeight: sizes.buttonHeight,
-    padding: spacing.medium,
-    borderRadius: sizes.borderRadius,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: spacing.large,
-  },
-
-  disabledButton: {
-    backgroundColor: "#555555",
-  },
-
-  buttonText: {
-    color: colors.buttonText,
-    fontSize: fontSizes.normal,
-    fontWeight: "bold",
-  },
-
-  source: {
-    color: colors.secondaryText,
-    fontSize: fontSizes.small,
-    textAlign: "center",
-    marginTop: spacing.large,
-  },
-});

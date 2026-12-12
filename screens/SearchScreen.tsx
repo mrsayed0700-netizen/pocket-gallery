@@ -12,22 +12,26 @@ import {
 import ArtworkCard from "../components/ArtworkCard";
 import { Artwork } from "../api/artworks";
 import { useArtworks } from "../hooks/useArtworks";
-
-import {
-  colors,
-  fontSizes,
-  spacing,
-  sizes,
-} from "../theme/theme";
+import { Settings } from "../hooks/useSettings";
+import { getTheme } from "../theme/theme";
 
 interface Props {
   onSelectArtwork: (artwork: Artwork) => void;
+  settings?: Settings;
 }
 
 export default function SearchScreen({
   onSelectArtwork,
+  settings = {
+    largeText: false,
+    highContrast: false,
+    dataSaving: false,
+  },
 }: Props) {
   const [query, setQuery] = useState("");
+
+  const { colors, fontSizes, spacing, sizes } =
+    getTheme(settings);
 
   const {
     artworks,
@@ -40,17 +44,92 @@ export default function SearchScreen({
     retry,
   } = useArtworks();
 
+  const styles = StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+      padding: spacing.medium,
+    },
+
+    heading: {
+      fontSize: fontSizes.heading,
+      fontWeight: "bold",
+      color: colors.text,
+      marginBottom: spacing.medium,
+    },
+
+    searchRow: {
+      flexDirection: settings.largeText
+        ? "column"
+        : "row",
+      gap: spacing.small,
+      marginBottom: spacing.medium,
+    },
+
+    input: {
+      flex: settings.largeText ? undefined : 1,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: sizes.borderRadius,
+      minHeight: sizes.buttonHeight,
+      padding: spacing.small,
+      fontSize: fontSizes.normal,
+      color: colors.text,
+    },
+
+    button: {
+      backgroundColor: colors.primary,
+      borderRadius: sizes.borderRadius,
+      minHeight: sizes.buttonHeight,
+      padding: spacing.medium,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+
+    disabledButton: {
+      opacity: 0.5,
+    },
+
+    buttonText: {
+      color: colors.buttonText,
+      fontSize: fontSizes.normal,
+      fontWeight: "bold",
+    },
+
+    message: {
+      color: colors.secondaryText,
+      fontSize: fontSizes.normal,
+      textAlign: "center",
+      marginVertical: spacing.medium,
+    },
+
+    error: {
+      color: colors.error,
+      fontSize: fontSizes.normal,
+      marginBottom: spacing.small,
+    },
+
+    source: {
+      color: colors.secondaryText,
+      fontSize: fontSizes.small,
+      textAlign: "center",
+      marginTop: spacing.medium,
+    },
+  });
+
   return (
     <View style={styles.container}>
-      <Text style={styles.heading}>Pocket Gallery</Text>
+      <Text style={styles.heading}>
+        Pocket Gallery
+      </Text>
 
       <View style={styles.searchRow}>
         <TextInput
           style={styles.input}
-          placeholder="Search artworks..."
-          placeholderTextColor={colors.secondaryText}
           value={query}
           onChangeText={setQuery}
+          placeholder="Search artworks"
+          placeholderTextColor={colors.secondaryText}
           accessibilityLabel="Search artworks"
           returnKeyType="search"
           onSubmitEditing={() => search(query)}
@@ -61,31 +140,52 @@ export default function SearchScreen({
             styles.button,
             !query.trim() && styles.disabledButton,
           ]}
-          accessibilityRole="button"
           disabled={!query.trim()}
+          accessibilityRole="button"
+          accessibilityState={{
+            disabled: !query.trim(),
+          }}
           onPress={() => search(query)}
         >
-          <Text style={styles.buttonText}>Search</Text>
+          <Text style={styles.buttonText}>
+            Search
+          </Text>
         </Pressable>
       </View>
 
-      {!searched && (
+      {settings.dataSaving && (
+        <Text style={styles.message}>
+          Data-saving mode: thumbnails are hidden.
+        </Text>
+      )}
+
+      {!searched && !loading && (
         <Text style={styles.message}>
           Search for your favourite artworks.
         </Text>
       )}
 
       {loading && (
-        <ActivityIndicator
-          size="large"
-          color={colors.primary}
-          accessibilityLabel="Loading artworks"
-        />
+        <View>
+          <ActivityIndicator
+            size="large"
+            color={colors.primary}
+          />
+
+          <Text style={styles.message}>
+            Loading artworks...
+          </Text>
+        </View>
       )}
 
-      {error !== "" && (
+      {!!error && (
         <View>
-          <Text style={styles.error}>{error}</Text>
+          <Text
+            style={styles.error}
+            accessibilityLiveRegion="polite"
+          >
+            {error}
+          </Text>
 
           <Pressable
             style={styles.button}
@@ -115,22 +215,23 @@ export default function SearchScreen({
         renderItem={({ item }) => (
           <ArtworkCard
             artwork={item}
+            settings={settings}
             onPress={() => onSelectArtwork(item)}
           />
         )}
-        ListFooterComponent={() => (
-          hasMore && !loading && !error ? (
-            <Pressable
-              style={styles.button}
-              accessibilityRole="button"
-              onPress={() => loadMore()}
-            >
-              <Text style={styles.buttonText}>
-                Load more
-              </Text>
-            </Pressable>
-          ) : null
-        )}
+        ListFooterComponent={() =>
+  hasMore && !loading && !error ? (
+    <Pressable
+      style={styles.button}
+      accessibilityRole="button"
+      onPress={() => loadMore()}
+    >
+      <Text style={styles.buttonText}>
+        Load more
+      </Text>
+    </Pressable>
+  ) : null
+}
       />
 
       <Text style={styles.source}>
@@ -139,75 +240,3 @@ export default function SearchScreen({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-    padding: spacing.medium,
-  },
-
-  heading: {
-    fontSize: fontSizes.heading,
-    fontWeight: "bold",
-    color: colors.text,
-    marginBottom: spacing.medium,
-  },
-
-  searchRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.small,
-    marginBottom: spacing.medium,
-  },
-
-  input: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: sizes.borderRadius,
-    minHeight: sizes.buttonHeight,
-    padding: spacing.small,
-    fontSize: fontSizes.normal,
-    color: colors.text,
-  },
-
-  button: {
-    backgroundColor: colors.primary,
-    borderRadius: sizes.borderRadius,
-    minHeight: sizes.buttonHeight,
-    padding: spacing.medium,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  disabledButton: {
-    opacity: 0.5,
-  },
-
-  buttonText: {
-    color: colors.buttonText,
-    fontSize: fontSizes.normal,
-    fontWeight: "bold",
-  },
-
-  message: {
-    color: colors.secondaryText,
-    fontSize: fontSizes.normal,
-    textAlign: "center",
-    marginVertical: spacing.medium,
-  },
-
-  error: {
-    color: colors.error,
-    fontSize: fontSizes.normal,
-    marginBottom: spacing.small,
-  },
-
-  source: {
-    color: colors.secondaryText,
-    fontSize: fontSizes.small,
-    textAlign: "center",
-    marginTop: spacing.medium,
-  },
-});
