@@ -7,11 +7,12 @@ import {
   FlatList,
   ActivityIndicator,
   StyleSheet,
-  Alert,
 } from "react-native";
 
 import ArtworkCard from "../components/ArtworkCard";
+import { Artwork } from "../api/artworks";
 import { useArtworks } from "../hooks/useArtworks";
+
 import {
   colors,
   fontSizes,
@@ -19,7 +20,13 @@ import {
   sizes,
 } from "../theme/theme";
 
-export default function SearchScreen() {
+interface Props {
+  onSelectArtwork: (artwork: Artwork) => void;
+}
+
+export default function SearchScreen({
+  onSelectArtwork,
+}: Props) {
   const [query, setQuery] = useState("");
 
   const {
@@ -108,9 +115,7 @@ export default function SearchScreen() {
         renderItem={({ item }) => (
           <ArtworkCard
             artwork={item}
-            onPress={() =>
-              Alert.alert(item.title || "Untitled artwork")
-            }
+            onPress={() => onSelectArtwork(item)}
           />
         )}
         ListFooterComponent={() => (
